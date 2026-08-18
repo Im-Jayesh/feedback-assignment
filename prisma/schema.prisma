@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FeedbackSource {
+  CUSTOMER_SUPPORT
+  SURVEY
+  PRODUCT_REVIEW
+  SALES_TEAM
+  DIRECT_FEEDBACK
+  INTERNAL_TEAM
+  OTHER
+}
+
+enum FeedbackCategory {
+  BUG
+  FEATURE_REQUEST
+  USABILITY
+  PERFORMANCE
+  BILLING
+  CUSTOMER_SERVICE
+  PRODUCT_EXPERIENCE
+  OTHER
+}
+
+enum FeedbackStatus {
+  NEW
+  IN_REVIEW
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum FeedbackType {
+  BUG_REPORT
+  FEATURE_REQUEST
+  COMPLAINT
+  SUGGESTION
+  POSITIVE_FEEDBACK
+  GENERAL_FEEDBACK
+  UNDETERMINED
+}
+
+enum Sentiment {
+  VERY_POSITIVE
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+  FRUSTRATED
+  UNDETERMINED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  UNDETERMINED
+}
+
+enum AnalysisStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ActionStatus {
+  OPEN
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  feedbacks    Feedback[]
+  notes        InternalNote[]
+}
+
+model Feedback {
+  id            String           @id @default(cuid())
+  title         String
+  customerName  String
+  customerEmail String
+  feedbackDate  DateTime
+  source        FeedbackSource
+  content       String           @db.Text
+  category      FeedbackCategory
+  status        FeedbackStatus   @default(NEW)
+  createdById   String
+  createdBy     User             @relation(fields: [createdById], references: [id])
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  analysis        AIAnalysis?
+  featureRequests FeatureRequest[]
+  actions         ActionItem[]
+  notes           InternalNote[]
+}
+
+model AIAnalysis {
+  id                 String         @id @default(cuid())
+  feedbackId         String         @unique
+  feedback           Feedback       @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  status             AnalysisStatus @default(PENDING)
+  summary            String?        @db.Text
+  category           FeedbackCategory?
+  feedbackType       FeedbackType?
+  sentiment          Sentiment?
+  priority           Priority?
+  productArea        String?
+  keyInsights        String?        @db.Text // JSON string: {insight, type}[]
+  risks              String?        @db.Text // JSON string: string[]
+  recommendedActions String?        @db.Text // JSON string: string[]
+  errorMessage       String?        @db.Text
+  rawResponse        String?        @db.Text // JSON string, full model output, for audit/debug
+  analyzedAt         DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+}
+
+model FeatureRequest {
+  id             String   @id @default(cuid())
+  feedbackId     String
+  feedback       Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  description    String   @db.Text
+  reason         String?  @db.Text
+  customerImpact String?  @db.Text
+  priority       Priority @default(MEDIUM)
+  status         String   @default("Proposed")
+  createdAt      DateTime @default(now())
+}
+
+model ActionItem {
+  id          String       @id @default(cuid())
+  feedbackId  String
+  feedback    Feedback     @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  description String       @db.Text
+  owner       String       @default("Unassigned")
+  dueDate     DateTime?
+  priority    Priority     @default(MEDIUM)
+  status      ActionStatus @default(OPEN)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model InternalNote {
+  id          String   @id @default(cuid())
+  feedbackId  String
+  feedback    Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  content     String   @db.Text
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+}
