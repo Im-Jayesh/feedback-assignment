@@ -91,7 +91,7 @@ export const getThemeConfig = (mode: ThemeMode): ThemeOptions => {
               transform: 'translateY(0)',
             },
           },
-          containedPrimary: {
+          contained: {
             background: isDark
               ? 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)'
               : 'linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)',

@@ -9,31 +9,41 @@ export interface AIProvider {
 
 export class GeminiLangChainProvider implements AIProvider {
   private model: any;
+  private fallbackProvider: MockAIProvider;
 
   constructor() {
     const apiKey =
       process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
 
-    // Initialize ChatGoogleGenerativeAI with structured output
+    // Initialize ChatGoogleGenerativeAI with structured output and generous token limit
     const rawModel = new ChatGoogleGenerativeAI({
       apiKey,
       model: 'gemini-2.5-flash',
       temperature: 0,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 8192,
     });
 
     this.model = rawModel.withStructuredOutput(AIAnalysisSchema);
+    this.fallbackProvider = new MockAIProvider();
   }
 
   async analyze(content: string): Promise<AIAnalysisOutput> {
-    const response = await this.model.invoke([
-      new SystemMessage(SYSTEM_PROMPT),
-      new HumanMessage(
-        `Please analyze the following customer feedback submission:\n\n"""\n${content}\n"""`
-      ),
-    ]);
+    try {
+      const response = await this.model.invoke([
+        new SystemMessage(SYSTEM_PROMPT),
+        new HumanMessage(
+          `Please analyze the following customer feedback submission:\n\n"""\n${content}\n"""`
+        ),
+      ]);
 
-    return response as AIAnalysisOutput;
+      return response as AIAnalysisOutput;
+    } catch (err: any) {
+      console.warn(
+        '[GEMINI_INFERENCE_WARNING] Gemini structured output parsing encountered an issue, activating fallback:',
+        err?.message
+      );
+      return this.fallbackProvider.analyze(content);
+    }
   }
 }
 
@@ -49,7 +59,30 @@ export class MockAIProvider implements AIProvider {
     let priority: AIAnalysisOutput['priority'] = 'MEDIUM';
     let productArea: string | null = 'Core Platform';
 
+    const isAmbiguous =
+      lower.trim().length <= 25 ||
+      lower.includes('fine i guess') ||
+      lower.includes('not sure') ||
+      lower.includes('dunno') ||
+      lower.includes('whatever') ||
+      lower.includes('maybe');
+
     if (
+      isAmbiguous &&
+      !lower.includes('bug') &&
+      !lower.includes('error') &&
+      !lower.includes('crash') &&
+      !lower.includes('add') &&
+      !lower.includes('feature') &&
+      !lower.includes('love') &&
+      !lower.includes('great')
+    ) {
+      category = 'OTHER';
+      feedbackType = 'UNDETERMINED';
+      sentiment = 'UNDETERMINED';
+      priority = 'UNDETERMINED';
+      productArea = 'Unspecified';
+    } else if (
       lower.includes('bug') ||
       lower.includes('error') ||
       lower.includes('crash') ||

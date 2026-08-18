@@ -22,23 +22,28 @@ import {
   IconUser,
   IconExternalLink,
   IconFlame,
+  IconEdit,
 } from '@tabler/icons-react';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { AppEmptyState } from '@/components/ui/AppEmptyState';
 import { SectionErrorBoundary } from '@/components/ui/SectionErrorBoundary';
+import { EditActionDialog } from '@/components/ui/EditActionDialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
   useActions,
   useUpdateAction,
   useDeleteAction,
 } from '@/hooks/useActions';
+import { useDynamicModal } from '@/hooks/useDynamicModal';
 import { useToast } from '@/contexts/ToastContext';
 import { PRIORITIES, ACTION_STATUSES } from '@/constants/enums';
-import { ActionStatus, Priority } from '@/types/feedback';
+import { ActionItem, ActionStatus, Priority } from '@/types/feedback';
 
 export default function ActionsTrackerPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [priority, setPriority] = useState('all');
+  const [editingAction, setEditingAction] = useState<ActionItem | null>(null);
 
   const { data: actions = [], isLoading } = useActions({
     q: search || undefined,
@@ -48,6 +53,7 @@ export default function ActionsTrackerPage() {
 
   const { mutateAsync: updateAction } = useUpdateAction();
   const { mutateAsync: deleteAction } = useDeleteAction();
+  const { openModal } = useDynamicModal();
   const { success, error } = useToast();
 
   const handleToggleStatus = async (
@@ -64,13 +70,29 @@ export default function ActionsTrackerPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    try {
-      await deleteAction(id);
-      success('Action item removed');
-    } catch (err: any) {
-      error(err.message || 'Failed to delete action');
-    }
+  const handleDelete = (act: ActionItem) => {
+    openModal({
+      id: `delete-action-${act.id}`,
+      modal: ({ open, onClose }) => (
+        <ConfirmDialog
+          open={open}
+          onClose={onClose}
+          title="Delete Action Item"
+          message={`Are you sure you want to delete "${act.description}"?`}
+          confirmText="Delete"
+          isDestructive
+          onConfirm={async () => {
+            try {
+              await deleteAction(act.id);
+              success('Action item removed');
+              onClose();
+            } catch (err: any) {
+              error(err.message || 'Failed to delete action');
+            }
+          }}
+        />
+      ),
+    });
   };
 
   return (
@@ -119,12 +141,14 @@ export default function ActionsTrackerPage() {
               placeholder="Search action items, owner, or feedback title..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <IconSearch size={16} />
-                  </InputAdornment>
-                ),
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <IconSearch size={16} />
+                    </InputAdornment>
+                  ),
+                },
               }}
               fullWidth
             />
@@ -303,10 +327,23 @@ export default function ActionsTrackerPage() {
                       sx={{ height: 22, fontSize: '0.65rem', borderRadius: 1 }}
                     />
 
+                    <Tooltip title="Edit action">
+                      <IconButton
+                        size="small"
+                        onClick={() => setEditingAction(act)}
+                      >
+                        <IconEdit size={14} />
+                      </IconButton>
+                    </Tooltip>
+
                     <Tooltip title="Delete action">
                       <IconButton
                         size="small"
-                        onClick={() => handleDelete(act.id)}
+                        onClick={() => handleDelete(act)}
+                        sx={{
+                          color: 'text.secondary',
+                          '&:hover': { color: 'error.main' },
+                        }}
                       >
                         <IconTrash size={14} />
                       </IconButton>
@@ -317,6 +354,19 @@ export default function ActionsTrackerPage() {
             })}
           </Box>
         )}
+
+        {/* Edit Action Modal */}
+        <EditActionDialog
+          open={!!editingAction}
+          onClose={() => setEditingAction(null)}
+          action={editingAction}
+          onSave={async (data) => {
+            if (editingAction) {
+              await updateAction({ id: editingAction.id, data });
+              success('Action item updated');
+            }
+          }}
+        />
       </Box>
     </SectionErrorBoundary>
   );

@@ -261,7 +261,7 @@ export default function NewFeedbackPage() {
               label="Feedback Date"
               type="date"
               fullWidth
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               {...register('feedbackDate')}
               error={!!errors.feedbackDate}
               helperText={errors.feedbackDate?.message}

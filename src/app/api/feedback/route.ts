@@ -28,6 +28,11 @@ const createFeedbackSchema = z.object({
 });
 
 export const GET = withErrorHandler(async (req: NextRequest) => {
+  const user = await getAuthenticatedUser(req);
+  if (!user) {
+    throw new AppError('Unauthorized', 401, 'UNAUTHORIZED');
+  }
+
   const { searchParams } = new URL(req.url);
   const q = searchParams.get('q') || searchParams.get('search') || '';
   const category = searchParams.get('category') as FeedbackCategory | null;
@@ -99,6 +104,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
             id: true,
             status: true,
             summary: true,
+            category: true,
             sentiment: true,
             priority: true,
             feedbackType: true,

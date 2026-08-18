@@ -42,6 +42,8 @@ import {
 import { AppButton } from '@/components/ui/AppButton';
 import { SectionErrorBoundary } from '@/components/ui/SectionErrorBoundary';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { EditActionDialog } from '@/components/ui/EditActionDialog';
+import { EditNoteDialog } from '@/components/ui/EditNoteDialog';
 import {
   useFeedbackDetail,
   useUpdateFeedback,
@@ -53,7 +55,7 @@ import {
   useUpdateAction,
   useDeleteAction,
 } from '@/hooks/useActions';
-import { useCreateNote, useDeleteNote } from '@/hooks/useNotes';
+import { useCreateNote, useUpdateNote, useDeleteNote } from '@/hooks/useNotes';
 import { useDynamicModal } from '@/hooks/useDynamicModal';
 import { useToast } from '@/contexts/ToastContext';
 import {
@@ -69,6 +71,8 @@ import {
   ActionStatus,
   Priority,
   KeyInsight,
+  ActionItem,
+  InternalNote,
 } from '@/types/feedback';
 
 export default function FeedbackDetailPage() {
@@ -87,27 +91,82 @@ export default function FeedbackDetailPage() {
   const { mutateAsync: deleteAction } = useDeleteAction();
 
   const { mutateAsync: createNote } = useCreateNote();
+  const { mutateAsync: updateNote } = useUpdateNote();
   const { mutateAsync: deleteNote } = useDeleteNote();
 
   const { openModal } = useDynamicModal();
   const { success, error } = useToast();
 
-  // Action form state
+  // Action states
   const [newActionText, setNewActionText] = useState('');
   const [newActionOwner, setNewActionOwner] = useState('Unassigned');
   const [newActionPriority, setNewActionPriority] =
     useState<Priority>('MEDIUM');
   const [isAddingAction, setIsAddingAction] = useState(false);
+  const [editingAction, setEditingAction] = useState<ActionItem | null>(null);
 
-  // Note form state
+  // Note states
   const [newNoteText, setNewNoteText] = useState('');
   const [isAddingNote, setIsAddingNote] = useState(false);
+  const [editingNote, setEditingNote] = useState<InternalNote | null>(null);
 
   // Edit form state
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editContent, setEditContent] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  // Handle Delete Action with Confirmation
+  const handleDeleteAction = (act: ActionItem) => {
+    openModal({
+      id: `delete-action-${act.id}`,
+      modal: ({ open, onClose }) => (
+        <ConfirmDialog
+          open={open}
+          onClose={onClose}
+          title="Delete Action Item"
+          message={`Are you sure you want to delete this action: "${act.description}"?`}
+          confirmText="Delete"
+          isDestructive
+          onConfirm={async () => {
+            try {
+              await deleteAction(act.id);
+              success('Action item deleted');
+              onClose();
+            } catch (err: any) {
+              error(err.message || 'Failed to delete action');
+            }
+          }}
+        />
+      ),
+    });
+  };
+
+  // Handle Delete Note with Confirmation
+  const handleDeleteNote = (noteId: string) => {
+    openModal({
+      id: `delete-note-${noteId}`,
+      modal: ({ open, onClose }) => (
+        <ConfirmDialog
+          open={open}
+          onClose={onClose}
+          title="Delete Internal Note"
+          message="Are you sure you want to delete this internal note? This cannot be undone."
+          confirmText="Delete"
+          isDestructive
+          onConfirm={async () => {
+            try {
+              await deleteNote({ id: noteId, feedbackId: feedback?.id || id });
+              success('Internal note deleted');
+              onClose();
+            } catch (err: any) {
+              error(err.message || 'Failed to delete note');
+            }
+          }}
+        />
+      ),
+    });
+  };
 
   if (isLoading) {
     return (
@@ -694,7 +753,35 @@ export default function FeedbackDetailPage() {
               </Box>
 
               {/* Classification Badges */}
-              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                {analysis.category && (
+                  <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+                    <Chip
+                      label={`AI Category: ${analysis.category.replace('_', ' ')}`}
+                      size="small"
+                      sx={{
+                        fontWeight: 700,
+                        borderRadius: 1,
+                        backgroundColor: 'primary.main',
+                        color: 'primary.contrastText',
+                      }}
+                    />
+                    {analysis.category !== feedback.category && (
+                      <AppButton
+                        variant="outlined"
+                        size="small"
+                        startIcon={<IconCheck size={14} />}
+                        onClick={() =>
+                          handleCategoryChange(analysis.category as FeedbackCategory)
+                        }
+                        sx={{ py: 0.25, px: 1, fontSize: '0.75rem', height: 24 }}
+                      >
+                        Apply AI suggestion
+                      </AppButton>
+                    )}
+                  </Box>
+                )}
+
                 {analysis.sentiment && (
                   <Chip
                     label={`Sentiment: ${analysis.sentiment.toLowerCase()}`}
@@ -1189,7 +1276,19 @@ export default function FeedbackDetailPage() {
                       />
                       <IconButton
                         size="small"
-                        onClick={() => deleteAction(act.id)}
+                        onClick={() => setEditingAction(act)}
+                        title="Edit Action"
+                      >
+                        <IconEdit size={14} />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        onClick={() => handleDeleteAction(act)}
+                        title="Delete Action"
+                        sx={{
+                          color: 'text.secondary',
+                          '&:hover': { color: 'error.main' },
+                        }}
                       >
                         <IconTrash size={14} />
                       </IconButton>
@@ -1339,9 +1438,19 @@ export default function FeedbackDetailPage() {
                       </Typography>
                       <IconButton
                         size="small"
-                        onClick={() =>
-                          deleteNote({ id: note.id, feedbackId: feedback.id })
-                        }
+                        onClick={() => setEditingNote(note)}
+                        title="Edit Note"
+                      >
+                        <IconEdit size={14} />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        onClick={() => handleDeleteNote(note.id)}
+                        title="Delete Note"
+                        sx={{
+                          color: 'text.secondary',
+                          '&:hover': { color: 'error.main' },
+                        }}
                       >
                         <IconTrash size={14} />
                       </IconButton>
@@ -1356,6 +1465,36 @@ export default function FeedbackDetailPage() {
             </Box>
           )}
         </Paper>
+
+        {/* Edit Action Dialog */}
+        <EditActionDialog
+          open={!!editingAction}
+          onClose={() => setEditingAction(null)}
+          action={editingAction}
+          onSave={async (data) => {
+            if (editingAction) {
+              await updateAction({ id: editingAction.id, data });
+              success('Action item updated');
+            }
+          }}
+        />
+
+        {/* Edit Note Dialog */}
+        <EditNoteDialog
+          open={!!editingNote}
+          onClose={() => setEditingNote(null)}
+          note={editingNote}
+          onSave={async (content) => {
+            if (editingNote) {
+              await updateNote({
+                id: editingNote.id,
+                feedbackId: feedback.id,
+                content,
+              });
+              success('Internal note updated');
+            }
+          }}
+        />
       </Box>
     </SectionErrorBoundary>
   );

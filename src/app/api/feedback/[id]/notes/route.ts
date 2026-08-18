@@ -10,6 +10,11 @@ const createNoteSchema = z.object({
 
 export const GET = withErrorHandler(
   async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
+    const user = await getAuthenticatedUser(req);
+    if (!user) {
+      throw new AppError('Unauthorized', 401, 'UNAUTHORIZED');
+    }
+
     const { id } = await params;
 
     const notes = await prisma.internalNote.findMany({

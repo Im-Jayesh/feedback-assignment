@@ -151,9 +151,13 @@ export default function DashboardLayout({
                   {!isCollapsed && (
                     <ListItemText
                       primary={item.label}
-                      primaryTypographyProps={{
-                        fontSize: '0.85rem',
-                        fontWeight: isActive ? 700 : 500,
+                      slotProps={{
+                        primary: {
+                          sx: {
+                            fontSize: '0.85rem',
+                            fontWeight: isActive ? 700 : 500,
+                          },
+                        },
                       }}
                     />
                   )}

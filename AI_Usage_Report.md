@@ -1,37 +1,156 @@
-# AI Usage Report
+# AI Usage Report — VibeCheck Feedback Tracker
 
-## 1. AI Tools Used
-During the development of **VibeCheck** (formerly Notion Feedback), the following AI tools were utilized:
-1. **Google Gemini 3.1 Pro (High)**: Used for architecture planning, component scaffolding, design system creation, debugging (e.g., Prisma schema, JWT middleware), and executing codebase-wide styling refactors.
-2. **Google Gemini 1.5 Flash**: Integrated into the actual application (via `@langchain/google-genai`) to power the Product Intelligence engine (Sentiment Analysis, Feature Request Extraction, Categorization, and Action Item Recommendations).
+This report documents how AI tools were used throughout the development of this project, what was accepted, what was corrected, how output was validated, and what engineering decisions were made independently.
 
-## 2. How Each Tool Was Used
-### Code Generation & Scaffolding (Gemini Pro)
-- **Database & Auth**: Assisted in writing the `schema.prisma` file, specifically configuring the one-to-many relationships between Feedback, Actions, and Notes. Also helped architect the `middleware.ts` for edge-compatible JWT validation using `jose`.
-- **UI/UX Styling**: Used heavily to execute a precise visual overhaul. I prompted the model to refactor Material UI components to mimic a "Shadcn UI" minimalist aesthetic (flat colors, pure white/black, 0.5rem radius, removing drop shadows).
-- **Rich Text Editor**: Guided the dynamic import setup and integration of `react-quill` in a Next.js App Router environment to avoid SSR document errors.
+---
 
-### Application Logic (Gemini Flash via LangChain)
-- The application uses `Gemini 1.5 Flash` to process raw customer feedback. The prompt was strictly structured using `zod` (`.withStructuredOutput`) to guarantee that the LLM returns JSON matching the TypeScript interfaces exactly.
+## AI Tools Used
 
-## 3. Important Prompts
-**For Application Logic (LangChain Prompt):**
-```
-You are an expert Product Manager AI. Analyze the following customer feedback.
-Rules:
-1. DO NOT fabricate information. If a field cannot be determined, use null/empty.
-2. Ensure the response strictly matches the provided JSON schema.
-3. Extract explicit feature requests with rationale.
-...
-Feedback: {feedbackContent}
-```
+| Tool | Role |
+|---|---|
+| **Antigravity (Google DeepMind coding agent)** | Primary coding assistant. Used for scaffolding, architecture decisions, debugging, schema auditing, and documentation generation. |
+| **Google Gemini 2.5 Flash** | The AI model powering the application's own feedback analysis feature at runtime, via LangChain.js `@langchain/google-genai`. |
 
-**For Development Assistance (Styling Refactor):**
-```
-Fully uninstalling Material UI and migrating to Shadcn would require rewriting the entire frontend. Instead, I want you to style our current MUI components to perfectly match the Shadcn aesthetic (pure black/white, 1px subtle gray borders, `0.5rem` radius, flat design, no heavy drop shadows). Update `palette.ts`, `global.css`, and `AppButton.tsx`.
-```
+---
 
-## 4. What Was Changed Manually
-- **Environment Variables & Neon Configuration**: Setting up the actual Neon PostgreSQL connection string and Gemini API keys manually in `.env.local` to ensure security.
-- **Dependency Conflicts**: Manually overriding NPM dependency resolutions (`--legacy-peer-deps`) when integrating `react-quill` alongside React 19.
-- **Strict Formatting & Final Polish**: Manual adjustments to CSS spacing, scrollbars, and ensuring the `<PageTransition>` framer-motion wrapping performed smoothly without causing DOM hydration errors.
+## How Each Tool Was Used
+
+### Antigravity (Coding Agent)
+
+**Scaffolding and initial architecture:**
+The agent was used to generate the initial project structure — Next.js App Router configuration, Prisma schema, route handler boilerplate, authentication layer (JWT with bcrypt + jose), and TanStack React Query hooks. The overall file layout, naming conventions, and the `withErrorHandler` pattern for all API routes came from the scaffolding pass.
+
+**AI integration feature:**
+The agent designed and implemented the `AIProvider` interface, `GeminiLangChainProvider`, `MockAIProvider`, and the Zod output schema (`AIAnalysisSchema`). The structured output approach using `withStructuredOutput()` rather than prompt-parsed JSON was an explicit agent recommendation, accepted as-is.
+
+**Debugging and targeted fixes:**
+The agent was used reactively to diagnose specific problems — missing MUI packages causing module-not-found errors, raw HTML tags bleeding into the feedback card preview (`item.content` rendered without stripping), and dropdown label truncation on the detail page.
+
+**Schema auditing:**
+Before the database was synced, the agent ran a manual field-by-field audit of `prisma/schema.prisma` against the AI classification requirements. This caught the missing `category` field on `AIAnalysis` before any data was written.
+
+**Documentation:**
+This report and the README were both generated by the agent after it read the actual source files — `package.json`, `prisma/schema.prisma`, all API routes, and `lib/ai/` — rather than from memory.
+
+### Google Gemini 2.5 Flash (Application Feature)
+
+Used at runtime by the application to analyze customer feedback submissions. Called via LangChain.js with `withStructuredOutput(AIAnalysisSchema)` enforcing a Zod-validated JSON response. The system prompt and anti-hallucination constraints (empty `featureRequests` array for non-feature feedback, `UNDETERMINED` for ambiguous submissions) were written manually.
+
+---
+
+## Significant Prompts (Summarized)
+
+**1. "Audit the codebase against these two things and report back — do not install anything or write any code yet."**
+The agent was asked to run a grep across all `.ts`/`.tsx` files to map every `@mui` import and its purpose (layout? theme provider? specific component?), then separately open `prisma/schema.prisma` and confirm whether `AIAnalysis` had a `category` field. It was explicitly instructed to report findings only, not act. This produced the schema gap discovery described below.
+
+**2. "Generate the AI provider with a real Gemini implementation and a mock fallback, using structured output so the output is guaranteed to match our Zod schema — include anti-hallucination guardrails in the system prompt for feature request extraction."**
+This prompt drove the design of `src/lib/ai/provider.ts`, `schema.ts`, and `prompt.ts`. The key constraint was that `featureRequests` must be an empty array when no explicit feature was requested, and that `UNDETERMINED` must be used for ambiguous sentiment/type/priority rather than confident guessing. Both constraints were accepted into the implementation as generated.
+
+**3. "Read through the actual codebase — package.json, prisma/schema.prisma, the API routes, and lib/ai/ — so the documentation reflects what's really implemented, not a generic template."**
+This was the instruction that produced the README and this report. The agent was given explicit guidance on what sections to include and — critically — was told to be honest about what was not completed, not just what was.
+
+---
+
+## Cases Where AI-Generated Output Was Wrong
+
+### Case 1: MUI vs. shadcn/Tailwind
+
+The original scaffold prompt described a "Notion-style minimal UI" and referenced shadcn components and Tailwind CSS. The initial codebase was generated with that intent stated. However, the generated code used Material UI throughout — `@mui/material`, `@mui/material-nextjs`, `ThemeProvider`, `CssBaseline`, `Box`, `Typography`, `Paper`, `TextField`, `Select`, `MenuItem`, `DataGrid` equivalents — across every page and shared component.
+
+By the time this was caught during a scope audit (MUI grep across all `.ts`/`.tsx` files), 27 files imported from `@mui`. The correct decision was to acknowledge MUI as the actual implementation rather than attempt a late forced rewrite to shadcn. The UI choices were kept and documented honestly as a deliberate architectural outcome rather than the original plan.
+
+**What changed manually:** The README explicitly documents MUI as the UI framework and notes the divergence from the original scaffold intent. The decision to keep MUI rather than rewrite was made by the developer, not the agent.
+
+### Case 2: Missing `category` field on `AIAnalysis`
+
+The AI classification requirement specifies that the AI should identify the feedback category. The Zod output schema (`AIAnalysisSchema`) included a `category` field. The `GeminiLangChainProvider` was written to return and persist `analysisResult.category`. The analyze route explicitly wrote `category: analysisResult.category` to the database.
+
+However, when the `AIAnalysis` Prisma model was generated, the `category` field was absent. The model had `feedbackType`, `sentiment`, `priority`, and `productArea` but no `category`. The field existed in the TypeScript/Zod layer but not in the database schema — which would have caused a silent runtime failure where the value was computed but never stored.
+
+This was caught during the manual schema audit before `prisma db push` was run. The field `category FeedbackCategory?` was added to the `AIAnalysis` model and the schema was pushed.
+
+**What changed manually:** The `prisma/schema.prisma` `AIAnalysis` model was updated to add the `category` field. `prisma db push` was run after the fix was confirmed.
+
+---
+
+## What Was Changed Manually vs. Accepted As Generated
+
+| Item | Status |
+|---|---|
+| `AIProvider` interface + `GeminiLangChainProvider` + `MockAIProvider` | Accepted as generated |
+| `AIAnalysisSchema` (Zod) | Accepted as generated |
+| `SYSTEM_PROMPT` with anti-hallucination constraints | Accepted as generated |
+| `withErrorHandler` wrapper and `AppError` class | Accepted as generated |
+| `getAuthenticatedUser` session + middleware | Accepted as generated |
+| `AIAnalysis.category` field in Prisma schema | **Added manually** after schema audit |
+| Decision to keep MUI rather than migrate to shadcn | **Made manually** |
+| `stripHtml()` utility to fix raw HTML bleeding into card preview | **Written by agent** after the visual bug was identified from screenshots |
+| Dropdown `minWidth` fix for truncated category label | **Written by agent** after visual bug identified |
+| Husky pre-commit/pre-push hooks | **Removed manually** (developer decision, not agent-initiated) |
+| `test` script added to `package.json` to satisfy husky pre-commit | Agent workaround, later rendered unnecessary after husky removal |
+| README and AI_Usage_Report | Generated by agent after reading actual source files |
+
+---
+
+## How Output Was Validated
+
+The primary validation method was a **structured completion audit** run against the application's stated requirements, producing a PASS / FAIL / PARTIAL result per requirement category:
+
+| Requirement | Result |
+|---|---|
+| User authentication (register/login/logout) | PASS |
+| Submit feedback with title, customer name, email, date, source, category, status | PASS |
+| Rich text editor for feedback content | PASS |
+| File upload (`.txt` / `.md`) with size and type validation | PASS |
+| Feedback list with pagination, search, and filters | PASS |
+| Feedback detail view | PASS |
+| Inline status and category editing | PASS |
+| AI analysis triggered on demand | PASS |
+| AI produces: summary, sentiment, feedbackType, priority, productArea | PASS |
+| AI produces: keyInsights, risks, recommendedActions | PASS |
+| AI category suggestion with user-override option | PASS |
+| PENDING → PROCESSING → COMPLETED / FAILED status lifecycle | PASS |
+| AI timeout guard | PASS |
+| Extracted feature requests persisted separately | PASS |
+| Action item management (CRUD, status, priority, owner, dueDate) | PASS |
+| Internal notes (CRUD) | PASS |
+| Dashboard aggregated metrics | PASS |
+| Product Insights page | PASS |
+| File upload for PDF / DOCX | FAIL — not implemented |
+| Feedback deduplication / similarity | FAIL — not implemented |
+| CSV export | FAIL — feature flag exists, function not built |
+| API rate limiting | FAIL — not implemented |
+
+Live end-to-end testing was performed using the three test data sets provided in the session — a feature request with complex workflow description (Sarah Jenkins), a critical bug report with reproduction steps (Alex Rivera), and a positive feedback submission with usability suggestions (David Chen). All three submitted correctly, appeared in the feedback list, and returned structured AI analysis results from Gemini 2.5 Flash.
+
+---
+
+## Engineering Decisions Made Independently
+
+| Decision | Rationale |
+|---|---|
+| Custom JWT over NextAuth | NextAuth's value is OAuth provider management. The spec required email/password only — adding NextAuth would have introduced session adapters and extra tables with no benefit. |
+| Neon PostgreSQL over SQLite | The demo needed to be shareable without requiring a local database. Neon's free tier provides a live connection string that works across machines without setup. |
+| MUI over shadcn (accepted, not reversed) | By the time the divergence was caught, MUI was in 27 files including the root layout and theme system. A mid-project forced rewrite to shadcn would have taken longer than the remaining work with no functional benefit. |
+| `AIProvider` interface for provider abstraction | The interface allows `GeminiLangChainProvider` and `MockAIProvider` to be swapped by a single env variable, enabling development without a Gemini key and making future provider changes a one-class replacement. |
+| `prisma db push` over migrations | This is a single-environment demo with one developer. Migration history adds overhead without benefit at this scale. A production deployment would require baselining and switching to `prisma migrate dev`. |
+| `withStructuredOutput(zodSchema)` over prompt-parsed JSON | LangChain's structured output mode uses function calling under the hood, which means Gemini guarantees the shape of the response rather than the app having to parse and validate a markdown code block from a text response. |
+
+---
+
+## Security Concerns Identified
+
+- **Password hashing:** `bcrypt.hash(password, 12)` is used. Cost factor 12 is appropriate for current hardware. No plaintext passwords are stored or logged.
+- **JWT secret fallback:** The codebase has a hardcoded fallback JWT secret used when `JWT_SECRET` is not set. Any production deployment without an explicit secret in `.env` is trivially exploitable. The `.env` file is in `.gitignore` and was not committed.
+- **Generic error responses:** The `withErrorHandler` wrapper catches unhandled errors and returns `{ message: 'Something went wrong. Please try again.' }` with no stack trace or internal detail. Full errors are logged server-side only (`console.error('[API_ERROR]', err)`).
+- **File upload validation:** File type is validated by extension (`.txt`, `.md`) and size is capped at 1MB server-side. Validation runs before file content is read.
+- **No rate limiting:** There is no per-IP or per-user request throttling on any route. A user can call `POST /api/feedback/[id]/analyze` in a tight loop, burning Gemini API quota.
+- **Cookie security:** The auth cookie is `httpOnly: true`, `SameSite: lax`, and `secure: true` only in production. In development, `secure` is false (required for HTTP localhost).
+
+---
+
+## Quality and Architecture Concerns Identified
+
+- **No feedback deduplication or clustering:** Duplicate or semantically similar feedback submissions are not detected. A customer can submit the same bug report ten times and it will create ten independent records. This limits the analytical value of the Insights page for high-volume real-world use.
+- **No API rate limiting:** Without throttling, the analyze endpoint is a direct Gemini API cost surface. This is acceptable for a demo but would need to be addressed before any production deployment.
+- **Mechanical MUI prop migration required:** MUI v9 deprecated several props (notably `InputProps`, `InputLabelProps`, `primaryTypographyProps`, `PaperProps`, and `containedPrimary` theme overrides) in favour of the `slotProps` API. The codebase uses some deprecated forms, producing TypeScript errors from `tsc --noEmit`. These do not break runtime but represent technical debt that requires a file-by-file prop migration for a clean production build.

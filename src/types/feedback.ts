@@ -57,6 +57,7 @@ export interface AIAnalysis {
   feedbackId: string;
   status: AnalysisStatus;
   summary: string | null;
+  category?: FeedbackCategory | null;
   feedbackType: FeedbackType | null;
   sentiment: Sentiment | null;
   priority: Priority | null;

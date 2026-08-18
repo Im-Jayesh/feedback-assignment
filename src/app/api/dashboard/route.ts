@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
-import { withErrorHandler } from '@/lib/api/error-handler';
+import { getAuthenticatedUser } from '@/lib/auth/session';
+import { withErrorHandler, AppError } from '@/lib/api/error-handler';
 import {
   FeedbackStatus,
   Sentiment,
@@ -9,7 +10,11 @@ import {
   FeedbackCategory,
 } from '@prisma/client';
 
-export const GET = withErrorHandler(async () => {
+export const GET = withErrorHandler(async (req: NextRequest) => {
+  const user = await getAuthenticatedUser(req);
+  if (!user) {
+    throw new AppError('Unauthorized', 401, 'UNAUTHORIZED');
+  }
   const [
     totalFeedback,
     positiveCount,

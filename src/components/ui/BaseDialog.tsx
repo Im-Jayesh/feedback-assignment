@@ -36,10 +36,12 @@ export const BaseDialog: React.FC<BaseDialogProps> = ({
       onClose={onClose}
       fullWidth
       maxWidth={maxWidth}
-      PaperProps={{
-        sx: {
-          borderRadius: 3,
-          p: 1,
+      slotProps={{
+        paper: {
+          sx: {
+            borderRadius: 3,
+            p: 1,
+          },
         },
       }}
       {...props}

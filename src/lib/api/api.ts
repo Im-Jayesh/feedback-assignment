@@ -83,11 +83,16 @@ export async function api<TResponse = unknown, TData = unknown>(
   let requestData: unknown = data;
   const requestHeaders = { ...headers };
 
-  if (
+  if (data instanceof FormData) {
+    // FormData: let Axios / browser set the correct multipart/form-data boundary.
+    // Must explicitly unset Content-Type so the axios instance default
+    // (application/json) does not override it.
+    requestData = data;
+    delete requestHeaders['Content-Type'];
+  } else if (
     isFormData &&
     data &&
-    typeof data === 'object' &&
-    !(data instanceof FormData)
+    typeof data === 'object'
   ) {
     const formData = new FormData();
     Object.entries(data as Record<string, unknown>).forEach(([key, val]) => {
@@ -100,7 +105,7 @@ export async function api<TResponse = unknown, TData = unknown>(
       }
     });
     requestData = formData;
-    delete requestHeaders['Content-Type']; // Let browser set boundary
+    delete requestHeaders['Content-Type'];
   }
 
   try {
@@ -108,7 +113,14 @@ export async function api<TResponse = unknown, TData = unknown>(
       url: finalUrl,
       method,
       data: requestData,
-      headers: requestHeaders,
+      headers: {
+        ...requestHeaders,
+        // If we cleared Content-Type above (FormData), pass undefined so
+        // Axios removes the instance-level default for this single request.
+        ...(requestData instanceof FormData
+          ? { 'Content-Type': undefined }
+          : {}),
+      },
       ...restConfig,
     });
 

@@ -20,6 +20,11 @@ const createActionSchema = z.object({
 });
 
 export const GET = withErrorHandler(async (req: NextRequest) => {
+  const user = await getAuthenticatedUser(req);
+  if (!user) {
+    throw new AppError('Unauthorized', 401, 'UNAUTHORIZED');
+  }
+
   const { searchParams } = new URL(req.url);
   const feedbackId = searchParams.get('feedbackId');
   const status = searchParams.get('status') as ActionStatus | null;

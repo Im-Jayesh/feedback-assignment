@@ -140,12 +140,13 @@ export default function FeedbackTrackerPage() {
 
         {/* Filters and Search Bar */}
         <Paper
-          className="vault-card"
+          className="shadcn-card"
           elevation={0}
           sx={{
             p: 3,
-            backgroundColor: '#121212',
-            border: '1px solid #1f1f1f',
+            backgroundColor: 'background.paper',
+            border: '1px solid',
+            borderColor: 'divider',
           }}
         >
           <Box
@@ -169,12 +170,14 @@ export default function FeedbackTrackerPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <IconSearch size={16} />
-                  </InputAdornment>
-                ),
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <IconSearch size={16} />
+                    </InputAdornment>
+                  ),
+                },
               }}
               fullWidth
             />
@@ -308,7 +311,7 @@ export default function FeedbackTrackerPage() {
                 return (
                   <Paper
                     key={item.id}
-                    className="vault-card"
+                    className="shadcn-card"
                     elevation={0}
                     sx={{
                       p: 3,
@@ -317,8 +320,8 @@ export default function FeedbackTrackerPage() {
                       justifyContent: 'space-between',
                       alignItems: { xs: 'flex-start', md: 'center' },
                       gap: 2,
-                      backgroundColor: '#121212',
-                      borderColor: isHighPriority ? '#ffffff' : '#1f1f1f',
+                      backgroundColor: 'background.paper',
+                      borderColor: isHighPriority ? 'primary.main' : 'divider',
                       borderWidth: isHighPriority ? 2 : 1,
                       borderStyle: 'solid',
                     }}
@@ -362,8 +365,8 @@ export default function FeedbackTrackerPage() {
                             fontSize: '0.65rem',
                             fontWeight: 600,
                             borderRadius: 1,
-                            backgroundColor: '#1a1a1a',
-                            color: '#a0a0a0',
+                            backgroundColor: 'action.hover',
+                            color: 'text.secondary',
                           }}
                         />
 
@@ -377,8 +380,8 @@ export default function FeedbackTrackerPage() {
                             fontSize: '0.65rem',
                             fontWeight: 600,
                             borderRadius: 1,
-                            borderColor: isResolved ? '#333333' : '#ffffff',
-                            color: isResolved ? '#666666' : '#ffffff',
+                            borderColor: isResolved ? 'divider' : 'primary.main',
+                            color: isResolved ? 'text.secondary' : 'text.primary',
                           }}
                         />
 
@@ -388,7 +391,6 @@ export default function FeedbackTrackerPage() {
                             icon={
                               <IconFlame
                                 size={12}
-                                style={{ color: '#000000' }}
                               />
                             }
                             label="High Priority"
@@ -397,8 +399,8 @@ export default function FeedbackTrackerPage() {
                               height: 20,
                               fontSize: '0.65rem',
                               fontWeight: 800,
-                              backgroundColor: '#ffffff',
-                              color: '#000000',
+                              backgroundColor: 'primary.main',
+                              color: 'primary.contrastText',
                               borderRadius: 1,
                             }}
                           />
@@ -414,8 +416,8 @@ export default function FeedbackTrackerPage() {
                               fontSize: '0.65rem',
                               fontWeight: 500,
                               borderRadius: 1,
-                              backgroundColor: '#1a1a1a',
-                              color: '#a0a0a0',
+                              backgroundColor: 'action.hover',
+                              color: 'text.secondary',
                             }}
                           />
                         )}

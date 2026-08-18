@@ -59,6 +59,7 @@ export const POST = withErrorHandler(
           data: {
             status: AnalysisStatus.COMPLETED,
             summary: analysisResult.summary,
+            category: analysisResult.category,
             feedbackType: analysisResult.feedbackType,
             sentiment: analysisResult.sentiment,
             priority: analysisResult.priority,

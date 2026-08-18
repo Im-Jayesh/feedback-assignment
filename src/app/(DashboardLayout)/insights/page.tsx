@@ -14,6 +14,8 @@ import {
   IconBulb,
   IconExternalLink,
   IconFlame,
+  IconChecklist,
+  IconUser,
 } from '@tabler/icons-react';
 import { TableSkeleton } from '@/components/ui/TableSkeleton';
 import { SectionErrorBoundary } from '@/components/ui/SectionErrorBoundary';
@@ -441,13 +443,106 @@ export default function ProductInsightsPage() {
           </Box>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            {highPriorityFeedbacks.map((fb) => (
-              <Link
-                key={fb.id}
-                href={`/feedback/${fb.id}`}
-                style={{ textDecoration: 'none', color: 'inherit' }}
+            {highPriorityFeedbacks.length === 0 ? (
+              <Typography variant="body2" sx={{ color: 'text.secondary', py: 1 }}>
+                No high priority escalations recorded.
+              </Typography>
+            ) : (
+              highPriorityFeedbacks.map((fb) => (
+                <Link
+                  key={fb.id}
+                  href={`/feedback/${fb.id}`}
+                  style={{ textDecoration: 'none', color: 'inherit' }}
+                >
+                  <Box
+                    sx={{
+                      p: 2,
+                      borderRadius: 1.5,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      backgroundColor: 'background.paper',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      transition: 'border-color 0.15s ease',
+                      '&:hover': { borderColor: 'primary.main' },
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                        {fb.title}
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        sx={{ color: 'text.secondary' }}
+                      >
+                        {fb.customerName} • Channel: {fb.source.replace('_', ' ')}{' '}
+                        • Status: {fb.status}
+                      </Typography>
+                    </Box>
+                    <Chip
+                      label="High Priority"
+                      size="small"
+                      sx={{
+                        backgroundColor: 'primary.main',
+                        color: 'primary.contrastText',
+                        fontWeight: 700,
+                        fontSize: '0.65rem',
+                        height: 22,
+                      }}
+                    />
+                  </Box>
+                </Link>
+              ))
+            )}
+          </Box>
+        </Paper>
+
+        {/* Section: Open Action Items */}
+        <Paper
+          className="shadcn-card"
+          elevation={0}
+          sx={{
+            p: 3,
+            borderRadius: 2,
+            border: '1px solid',
+            borderColor: 'divider',
+            backgroundColor: 'background.paper',
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <IconChecklist size={18} />
+              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                Active Action Items ({insights?.openActions?.length || 0})
+              </Typography>
+            </Box>
+            <Link href="/actions" style={{ textDecoration: 'none' }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'primary.main',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  '&:hover': { textDecoration: 'underline' },
+                }}
               >
+                View all in Tracker <IconExternalLink size={12} />
+              </Typography>
+            </Link>
+          </Box>
+
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {(insights?.openActions || []).length === 0 ? (
+              <Typography variant="body2" sx={{ color: 'text.secondary', py: 1 }}>
+                All action items are completed.
+              </Typography>
+            ) : (
+              (insights?.openActions || []).map((act) => (
                 <Box
+                  key={act.id}
                   sx={{
                     p: 2,
                     borderRadius: 1.5,
@@ -455,38 +550,65 @@ export default function ProductInsightsPage() {
                     borderColor: 'divider',
                     backgroundColor: 'background.paper',
                     display: 'flex',
+                    flexDirection: { xs: 'column', sm: 'row' },
                     justifyContent: 'space-between',
-                    alignItems: 'center',
-                    transition: 'border-color 0.15s ease',
-                    '&:hover': { borderColor: 'primary.main' },
+                    alignItems: { xs: 'flex-start', sm: 'center' },
+                    gap: 1.5,
                   }}
                 >
-                  <Box>
+                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                     <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                      {fb.title}
+                      {act.description}
                     </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{ color: 'text.secondary' }}
-                    >
-                      {fb.customerName} • Channel: {fb.source.replace('_', ' ')}{' '}
-                      • Status: {fb.status}
-                    </Typography>
+                    {act.feedback && (
+                      <Link
+                        href={`/feedback/${act.feedback.id}`}
+                        style={{ textDecoration: 'none', color: 'inherit' }}
+                      >
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            color: 'text.secondary',
+                            '&:hover': { textDecoration: 'underline' },
+                          }}
+                        >
+                          Source: {act.feedback.title} ({act.feedback.category.replace('_', ' ')})
+                        </Typography>
+                      </Link>
+                    )}
                   </Box>
-                  <Chip
-                    label="High Priority"
-                    size="small"
-                    sx={{
-                      backgroundColor: 'primary.main',
-                      color: 'primary.contrastText',
-                      fontWeight: 700,
-                      fontSize: '0.65rem',
-                      height: 22,
-                    }}
-                  />
+
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Chip
+                      icon={<IconUser size={12} />}
+                      label={act.owner}
+                      size="small"
+                      sx={{ height: 22, fontSize: '0.65rem', borderRadius: 1 }}
+                    />
+                    <Chip
+                      label={act.priority}
+                      size="small"
+                      sx={{
+                        height: 22,
+                        fontSize: '0.65rem',
+                        fontWeight: 600,
+                        backgroundColor:
+                          act.priority === 'HIGH' ? 'primary.main' : 'action.hover',
+                        color:
+                          act.priority === 'HIGH' ? 'primary.contrastText' : 'text.primary',
+                        borderRadius: 1,
+                      }}
+                    />
+                    <Chip
+                      label={act.status}
+                      size="small"
+                      variant="outlined"
+                      sx={{ height: 22, fontSize: '0.65rem', borderRadius: 1 }}
+                    />
+                  </Box>
                 </Box>
-              </Link>
-            ))}
+              ))
+            )}
           </Box>
         </Paper>
       </Box>
