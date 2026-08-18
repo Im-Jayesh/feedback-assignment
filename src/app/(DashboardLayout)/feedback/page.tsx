@@ -41,7 +41,7 @@ import {
   PRIORITIES,
 } from '@/constants/enums';
 import { FeedbackItem } from '@/types/feedback';
-import { formatRelativeTime } from '@/utils/formatters';
+import { formatRelativeTime, stripHtml } from '@/utils/formatters';
 
 export default function FeedbackTrackerPage() {
   const [search, setSearch] = useState('');
@@ -434,7 +434,7 @@ export default function FeedbackTrackerPage() {
                           lineHeight: 1.5,
                         }}
                       >
-                        {item.content}
+                        {stripHtml(item.content)}
                       </Typography>
 
                       {/* Footer Metadata */}

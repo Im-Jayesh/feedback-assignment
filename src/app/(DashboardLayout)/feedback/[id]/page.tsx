@@ -435,8 +435,8 @@ export default function FeedbackDetailPage() {
             </Box>
 
             {/* Quick Status and Category Selectors */}
-            <Box sx={{ display: 'flex', gap: 1.5, minWidth: { sm: 260 } }}>
-              <FormControl size="small" fullWidth>
+            <Box sx={{ display: 'flex', gap: 1.5, minWidth: { sm: 360 }, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
+              <FormControl size="small" sx={{ minWidth: 175, flex: 1 }}>
                 <InputLabel id="detail-category-label">Category</InputLabel>
                 <Select
                   labelId="detail-category-label"
@@ -454,7 +454,7 @@ export default function FeedbackDetailPage() {
                 </Select>
               </FormControl>
 
-              <FormControl size="small" fullWidth>
+              <FormControl size="small" sx={{ minWidth: 150, flex: 1 }}>
                 <InputLabel id="detail-status-label">Status</InputLabel>
                 <Select
                   labelId="detail-status-label"
@@ -534,7 +534,14 @@ export default function FeedbackDetailPage() {
           ) : (
             <Box
               className="prose prose-sm dark:prose-invert max-w-none"
-              sx={{ color: 'text.primary', '& a': { color: 'primary.main' } }}
+              sx={{
+                color: 'text.primary',
+                lineHeight: 1.7,
+                fontSize: '0.925rem',
+                wordBreak: 'break-word',
+                '& p': { my: 1 },
+                '& a': { color: 'primary.main', textDecoration: 'underline' },
+              }}
               dangerouslySetInnerHTML={{ __html: feedback.content || '' }}
             />
           )}

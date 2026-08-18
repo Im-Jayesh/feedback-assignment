@@ -11,8 +11,7 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json,css}\"",
     "format:write": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css}\"",
     "test:e2e": "playwright test",
-    "test": "echo \"No unit tests specified\"",
-    "prepare": "husky"
+    "test": "echo \"No unit tests specified\""
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -62,7 +61,6 @@
     "@types/react-dom": "^19.0.4",
     "eslint": "8.46.0",
     "eslint-config-next": "15.1.7",
-    "husky": "9.1.7",
     "postcss": "^8.5.3",
     "prettier": "3.7.4",
     "prisma": "6.19.3",
